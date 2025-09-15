@@ -93,7 +93,7 @@ const extractEmails = (text) => {
           insta_follower_count: profile.followersCount,
           bio: bio || "(No bio)",
           email: newEmail,
-          instagram_handle: handleToUse,
+          instagram_handle: profile.followersCount > 0 ? handleToUse : "",
           data_reliability: dataReliability
         };
       } else {
