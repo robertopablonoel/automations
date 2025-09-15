@@ -10,7 +10,7 @@ if (!apiToken) {
 }
 
 const inputData = {
-  postURLs: ["https://www.tiktok.com/t/ZT6oUKmTc/"],
+  postURLs: ["https://www.tiktok.com/t/ZP8SDuj2b/"],
   resultsPerPage: 1,
   scrapeRelatedVideos: false,
   shouldDownloadCovers: false,
@@ -46,27 +46,36 @@ const req = https.request(options, (res) => {
 
         // Helper functions to extract emails and Instagram handles
         const extractEmails = (text) => {
-          const emailRegex = /[a-zA-Z0-9][a-zA-Z0-9._%+-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z]{2,}/gi;
+          const emailRegex =
+            /[a-zA-Z0-9][a-zA-Z0-9._%+-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z]{2,}/gi;
           const matches = text.match(emailRegex) || [];
           // Filter out common false positives
-          return matches.filter(email => {
+          return matches.filter((email) => {
             // Remove trailing dots or underscores
-            email = email.replace(/[._]+$/, '');
+            email = email.replace(/[._]+$/, "");
             // Basic validation
-            return !email.startsWith('.') && 
-                   !email.includes('..') && 
-                   email.split('@')[0].length > 0 &&
-                   email.split('@')[1].length > 3;
+            return (
+              !email.startsWith(".") &&
+              !email.includes("..") &&
+              email.split("@")[0].length > 0 &&
+              email.split("@")[1].length > 3
+            );
           });
         };
 
         const extractInstagramHandles = (text) => {
           const handles = new Set();
-          
+
+          // First, remove email addresses from the text to avoid false positives
+          const textWithoutEmails = text.replace(
+            /[a-zA-Z0-9][a-zA-Z0-9._%+-]*@[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z]{2,}/gi,
+            " "
+          );
+
           // Various Instagram mention patterns
           const patterns = [
-            // Direct @mention
-            /@([a-zA-Z0-9_.]{1,30})\b/g,
+            // Direct @mention (but not part of an email)
+            /(?:^|[^a-zA-Z0-9._%+-])@([a-zA-Z0-9_.]{1,30})\b/g,
             // IG/Insta/Instagram with colon, equals, or dash
             /(?:ig|insta|instagram)[\s:=\-]+@?([a-zA-Z0-9_.]{1,30})\b/gi,
             // Instagram URLs (including stories, reels, p/)
@@ -76,25 +85,32 @@ const req = https.request(options, (res) => {
             // Emoji patterns 📷 IG:
             /[📷📸]\s*(?:ig)?[\s:]*@?([a-zA-Z0-9_.]{1,30})\b/gi,
             // "My IG" patterns
-            /(?:my|mi)\s+(?:ig|insta|instagram)[\s:]+@?([a-zA-Z0-9_.]{1,30})\b/gi
+            /(?:my|mi)\s+(?:ig|insta|instagram)[\s:]+@?([a-zA-Z0-9_.]{1,30})\b/gi,
           ];
-          
-          patterns.forEach(pattern => {
-            const matches = [...text.matchAll(pattern)];
-            matches.forEach(match => {
+
+          patterns.forEach((pattern) => {
+            const matches = [...textWithoutEmails.matchAll(pattern)];
+            matches.forEach((match) => {
               const handle = match[1].toLowerCase();
-              // Filter out common false positives
-              if (handle && 
-                  handle.length >= 2 && 
-                  !handle.match(/^(and|or|the|for|with|from|this|that|here|there)$/i) &&
-                  !handle.includes('..') &&
-                  !handle.startsWith('.') &&
-                  !handle.endsWith('.')) {
+              // Filter out common false positives and email domains
+              if (
+                handle &&
+                handle.length >= 2 &&
+                !handle.match(
+                  /^(and|or|the|for|with|from|this|that|here|there|gmail|yahoo|hotmail|outlook|icloud|aol|protonmail|mail|email)$/i
+                ) &&
+                !handle.includes("..") &&
+                !handle.startsWith(".") &&
+                !handle.endsWith(".") &&
+                !handle.includes(".com") &&
+                !handle.includes(".org") &&
+                !handle.includes(".net")
+              ) {
                 handles.add(handle);
               }
             });
           });
-          
+
           return Array.from(handles);
         };
 
@@ -103,25 +119,25 @@ const req = https.request(options, (res) => {
           result.forEach((video, index) => {
             const author = video.authorMeta;
             const bio = author.signature || "";
-            
+
             console.log(`\n--- TikTok Profile Info ---`);
             console.log(`Handle: @${author.name}`);
             console.log(`Nickname: ${author.nickName}`);
             console.log(`Followers: ${author.fans.toLocaleString()}`);
             console.log(`Bio: ${bio || "(No bio)"}`);
-            
+
             // Extract emails and Instagram handles
             const emails = extractEmails(bio);
             const igHandles = extractInstagramHandles(bio);
-            
+
             if (emails.length > 0) {
-              console.log(`Emails: ${emails.join(", ")}`);
+              console.log(`Email: ${emails[0]}`);
             }
-            
+
             if (igHandles.length > 0) {
-              console.log(`Instagram: ${igHandles.map(h => `@${h}`).join(", ")}`);
+              console.log(`Instagram: @${igHandles[0]}`);
             }
-            
+
             console.log(`---------------------------`);
           });
         } else {
